@@ -93,6 +93,8 @@ def parse_contract_image(image_path: str | Path) -> str:
 
     client = OpenAI(api_key=OPENAI_API_KEY)
 
+   # TODO: refactorice this function for new method api
+
     try:
         response = client.chat.completions.create(
             model=VISION_MODEL,

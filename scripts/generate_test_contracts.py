@@ -11,16 +11,36 @@ Par 2 (cambios complejos): Contrato de confidencialidad (NDA).
 """
 
 from pathlib import Path
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 OUTPUT_DIR = Path(__file__).resolve().parent.parent / "data" / "test_contracts"
 
-# Dimensiones A4 a 120 DPI
-DPI = 120
-WIDTH_PX = int(8.27 * DPI)   # 992 px
-HEIGHT_PX = int(11.69 * DPI)  # 1403 px
-MARGIN = int(0.98 * DPI)      # ~118 px
+# Dimensiones A4 a 200 DPI — mayor resolucion para que GPT-4o Vision lea correctamente
+DPI = 200
+WIDTH_PX = int(8.27 * DPI)   # 1654 px
+HEIGHT_PX = int(11.69 * DPI)  # 2338 px
+MARGIN = int(0.98 * DPI)      # ~196 px
 TEXT_WIDTH = WIDTH_PX - 2 * MARGIN
+
+# Fuentes TrueType del sistema Windows para texto legible
+_FONT_CANDIDATES = [
+    "C:/Windows/Fonts/arial.ttf",
+    "C:/Windows/Fonts/calibri.ttf",
+    "C:/Windows/Fonts/times.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",  # Linux fallback
+    "/System/Library/Fonts/Helvetica.ttc",               # macOS fallback
+]
+
+
+def _load_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
+    """Carga la primera fuente TrueType disponible en el sistema."""
+    for path in _FONT_CANDIDATES:
+        if Path(path).exists():
+            try:
+                return ImageFont.truetype(path, size)
+            except Exception:
+                continue
+    return ImageFont.load_default()
 
 
 def generate_contract_image(
@@ -41,10 +61,17 @@ def generate_contract_image(
     def line_height(size: int, spacing: float = 1.5) -> int:
         return int(size * spacing)
 
-    def draw_wrapped(text: str, size: int = 10, bold: bool = False, center: bool = False,
+    def draw_wrapped(text: str, size: int = 14, bold: bool = False, center: bool = False,
                      color: tuple = (30, 30, 30)) -> None:
         nonlocal y
-        chars_per_line = max(1, TEXT_WIDTH // max(1, int(size * 0.55)))
+        font = _load_font(size)
+        # Calcular ancho de caracter promedio usando bbox
+        try:
+            avg_char_w = font.getbbox("M")[2]
+        except AttributeError:
+            avg_char_w = size * 0.6
+        chars_per_line = max(1, int(TEXT_WIDTH / max(1, avg_char_w)))
+
         words = text.split()
         lines: list[str] = []
         current = ""
@@ -63,32 +90,39 @@ def generate_contract_image(
         for line in lines:
             if y + lh > HEIGHT_PX - MARGIN:
                 return
-            x = (WIDTH_PX - len(line) * int(size * 0.55)) // 2 if center else MARGIN
-            draw.text((x, y), line, fill=color)
+            if center:
+                try:
+                    tw = font.getbbox(line)[2]
+                except AttributeError:
+                    tw = len(line) * avg_char_w
+                x = max(MARGIN, (WIDTH_PX - tw) // 2)
+            else:
+                x = MARGIN
+            draw.text((x, y), line, fill=color, font=font)
             y += lh
 
     # Titulo
-    draw_wrapped(title, size=13, bold=True, center=True, color=(15, 15, 60))
-    y += 4
-    draw_wrapped(subtitle, size=9, center=True, color=(90, 90, 90))
-    y += 10
+    draw_wrapped(title, size=16, bold=True, center=True, color=(15, 15, 60))
+    y += 6
+    draw_wrapped(subtitle, size=12, center=True, color=(90, 90, 90))
+    y += 14
 
     # Linea separadora
-    draw.line([(MARGIN, y), (WIDTH_PX - MARGIN, y)], fill=(180, 180, 180), width=1)
-    y += 12
+    draw.line([(MARGIN, y), (WIDTH_PX - MARGIN, y)], fill=(180, 180, 180), width=2)
+    y += 16
 
     # Secciones
     for heading, content in sections:
-        if y > HEIGHT_PX - MARGIN - 40:
+        if y > HEIGHT_PX - MARGIN - 60:
             break
-        y += 8
-        draw_wrapped(heading, size=10, bold=True, color=(15, 15, 60))
-        y += 4
+        y += 10
+        draw_wrapped(heading, size=13, bold=True, color=(15, 15, 60))
+        y += 6
         for para in content.split("\n"):
             para = para.strip()
-            if para and y < HEIGHT_PX - MARGIN - 20:
-                draw_wrapped(para, size=8, color=(40, 40, 40))
-        y += 6
+            if para and y < HEIGHT_PX - MARGIN - 30:
+                draw_wrapped(para, size=11, color=(40, 40, 40))
+        y += 8
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     img.save(output_path, "PNG", dpi=(DPI, DPI))
@@ -105,8 +139,8 @@ PAIR1_ORIGINAL_SECTIONS: list[tuple[str, str]] = [
         "CONTRATO DE SERVICIOS PROFESIONALES\n"
         "Celebrado en Buenos Aires, Argentina, el 15 de enero de 2024.\n\n"
         "PARTES CONTRATANTES:\n"
-        "CONTRATANTE: TechCorp S.A., CUIT 30-71234567-8, Av. Corrientes 1234, CABA.\n"
-        "PRESTADOR: Juan Perez Consulting, CUIT 20-28765432-1, Av. Santa Fe 5678, CABA.",
+        "CONTRATANTE: TechCorp S.A., domicilio en Av. Corrientes 1234, CABA.\n"
+        "PRESTADOR: Juan Perez Consulting, domicilio en Av. Santa Fe 5678, CABA.",
     ),
     (
         "CLAUSULA 1 - OBJETO DEL CONTRATO",
@@ -163,8 +197,8 @@ PAIR1_AMENDMENT_SECTIONS: list[tuple[str, str]] = [
         "ENCABEZADO",
         "ADENDA N 1 AL CONTRATO DE SERVICIOS PROFESIONALES\n"
         "Celebrada en Buenos Aires, Argentina, el 15 de abril de 2024.\n\n"
-        "CONTRATANTE: TechCorp S.A., CUIT 30-71234567-8.\n"
-        "PRESTADOR: Juan Perez Consulting, CUIT 20-28765432-1.\n\n"
+        "CONTRATANTE: TechCorp S.A.\n"
+        "PRESTADOR: Juan Perez Consulting\n\n"
         "Las partes acuerdan modificar las siguientes clausulas del contrato original "
         "suscripto el 15 de enero de 2024:",
     ),
@@ -206,8 +240,8 @@ PAIR2_ORIGINAL_SECTIONS: list[tuple[str, str]] = [
         "ENCABEZADO",
         "ACUERDO DE CONFIDENCIALIDAD Y NO DIVULGACION (NDA)\n"
         "Celebrado en Buenos Aires, Argentina, el 1 de marzo de 2024.\n\n"
-        "PARTE DIVULGANTE: InnovateSoft S.R.L., CUIT 30-68901234-5, Thames 1800, CABA.\n"
-        "PARTE RECEPTORA: Desarrollo Digital S.A., CUIT 30-69876543-2, Palermo 456, CABA.",
+        "PARTE DIVULGANTE: InnovateSoft S.R.L., domicilio en Thames 1800, CABA.\n"
+        "PARTE RECEPTORA: Desarrollo Digital S.A., domicilio en Palermo 456, CABA.",
     ),
     (
         "CLAUSULA 1 - DEFINICION DE INFORMACION CONFIDENCIAL",
@@ -267,8 +301,8 @@ PAIR2_AMENDMENT_SECTIONS: list[tuple[str, str]] = [
         "ENCABEZADO",
         "ADENDA N 1 AL ACUERDO DE CONFIDENCIALIDAD Y NO DIVULGACION\n"
         "Celebrada en Buenos Aires, Argentina, el 1 de julio de 2024.\n\n"
-        "PARTE DIVULGANTE: InnovateSoft S.R.L., CUIT 30-68901234-5.\n"
-        "PARTE RECEPTORA: Desarrollo Digital S.A., CUIT 30-69876543-2.\n\n"
+        "PARTE DIVULGANTE: InnovateSoft S.R.L.\n"
+        "PARTE RECEPTORA: Desarrollo Digital S.A.\n\n"
         "Ambas partes acuerdan modificar el Acuerdo de Confidencialidad del 1 de marzo de 2024:",
     ),
     (

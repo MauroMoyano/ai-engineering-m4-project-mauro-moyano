@@ -99,7 +99,7 @@ def run_pipeline(
                     original_text = parse_contract_image(original_path)
                     print(f"      Texto extraido: {len(original_text)} caracteres")
                     span_orig.update(
-                        output={"chars_extracted": len(original_text), "preview": original_text[:200]},
+                        output={"extracted_text": original_text, "chars_extracted": len(original_text)},
                     )
 
                 # Paso 2: Parsear enmienda
@@ -113,7 +113,7 @@ def run_pipeline(
                     amendment_text = parse_contract_image(amendment_path)
                     print(f"      Texto extraido: {len(amendment_text)} caracteres")
                     span_amend.update(
-                        output={"chars_extracted": len(amendment_text), "preview": amendment_text[:200]},
+                        output={"extracted_text": amendment_text, "chars_extracted": len(amendment_text)},
                     )
 
                 # Paso 3: Agente 1 - Contextualizacion
@@ -122,15 +122,15 @@ def run_pipeline(
                     name="contextualization_agent",
                     as_type="generation",
                     input={
-                        "original_chars": len(original_text),
-                        "amendment_chars": len(amendment_text),
+                        "original_text": original_text,
+                        "amendment_text": amendment_text,
                     },
                     metadata={"agent": "ContextualizationAgent", "model": "gpt-4o", "temperature": 0.1},
                 ) as span_ctx:
                     contextual_map = contextualization_agent.run(original_text, amendment_text)
                     print(f"      Mapa contextual: {len(contextual_map)} caracteres")
                     span_ctx.update(
-                        output={"contextual_map_chars": len(contextual_map), "preview": contextual_map[:300]},
+                        output={"contextual_map": contextual_map},
                     )
 
                 # Paso 4: Agente 2 - Extraccion
@@ -139,9 +139,9 @@ def run_pipeline(
                     name="extraction_agent",
                     as_type="generation",
                     input={
-                        "original_chars": len(original_text),
-                        "amendment_chars": len(amendment_text),
-                        "contextual_map_chars": len(contextual_map),
+                        "original_text": original_text,
+                        "amendment_text": amendment_text,
+                        "contextual_map": contextual_map,
                     },
                     metadata={"agent": "ExtractionAgent", "model": "gpt-4o", "temperature": 0.0},
                 ) as span_ext:
@@ -152,6 +152,7 @@ def run_pipeline(
                         output={
                             "sections_changed": result.sections_changed,
                             "topics_touched": result.topics_touched,
+                            "summary_of_the_change": result.summary_of_the_change,
                             "pydantic_validation": "ok",
                         },
                     )
