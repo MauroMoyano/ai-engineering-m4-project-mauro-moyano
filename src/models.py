@@ -28,3 +28,9 @@ class ContractChangeOutput(BaseModel):
             "esperado. Minimo 100 palabras."
         )
     )
+    number_of_changes: int = Field(
+        description=(
+            "Un numero que represente la cantidad de cambios realizaods en el contrato."
+        )
+    )
+    

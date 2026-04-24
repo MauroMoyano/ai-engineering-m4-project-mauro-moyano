@@ -40,7 +40,8 @@ Debes responder UNICAMENTE con un JSON valido que siga exactamente este schema:
 {
   "sections_changed": ["lista de secciones/clausulas modificadas"],
   "topics_touched": ["lista de categorias legales o comerciales afectadas"],
-  "summary_of_the_change": "descripcion detallada de todos los cambios, minimo 150 palabras"
+  "summary_of_the_change": "descripcion detallada de todos los cambios, minimo 150 palabras",
+  "number_of_changes": la cantidad de cambios realizados en el contrato
 }
 
 No incluyas texto adicional fuera del JSON. No uses bloques de codigo markdown. Solo el JSON."""
